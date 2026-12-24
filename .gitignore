@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv*/
+# Local assets never belong in the repository
+ergt_home/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.csv
+*.jsonl
