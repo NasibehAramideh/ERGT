@@ -1,0 +1,13 @@
+{
+  "answers": {
+    "base": "candidate_b",
+    "edited": "candidate_a",
+    "unsupported": "abstain"
+  },
+  "edited_fact": {
+    "index": 4,
+    "relation": "keeps",
+    "original": "node_320 shifts node_173 action_11 cone_open transport_100 deficit_0 terminal_100 ;"
+  },
+  "unsupported_reason": "disconnected"
+}

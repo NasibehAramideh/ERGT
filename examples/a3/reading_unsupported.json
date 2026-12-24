@@ -1,0 +1,312 @@
+{
+  "schema": "ergt.a3.reading/1",
+  "model": {
+    "family": "ERGT",
+    "stored_variant": "kernel_identity",
+    "seed": 21101,
+    "checkpoint_sha256": null
+  },
+  "status": {
+    "events": "predicted",
+    "question": "predicted",
+    "decision": "computed_from_predicted_events",
+    "verified": false
+  },
+  "question": {
+    "source": {
+      "position": 9,
+      "token": "node_117"
+    },
+    "candidates": [
+      {
+        "position": 7,
+        "token": "node_31"
+      },
+      {
+        "position": 1,
+        "token": "node_0"
+      }
+    ],
+    "boundary_states": [
+      0,
+      0
+    ]
+  },
+  "events": [
+    {
+      "event_id": 2,
+      "anchor": {
+        "position": 23,
+        "token": "keeps"
+      },
+      "source": {
+        "position": 12,
+        "token": "node_310"
+      },
+      "target": {
+        "position": 13,
+        "token": "node_208"
+      },
+      "relation": {
+        "id": 3,
+        "name": "hold",
+        "surface": "keeps"
+      },
+      "presence": 0.9961499571800232,
+      "admitted": true,
+      "admission_checks": {
+        "world_gate_open": true,
+        "cone_open": true,
+        "role_contract_complete": true
+      },
+      "action": 1.0,
+      "action_unrounded": 0.9950898885726929,
+      "transmission": 1.0,
+      "deficit": 0.0,
+      "terminal": 1.0
+    },
+    {
+      "event_id": 3,
+      "anchor": {
+        "position": 32,
+        "token": "keeps"
+      },
+      "source": {
+        "position": 8,
+        "token": "node_505"
+      },
+      "target": {
+        "position": 14,
+        "token": "node_282"
+      },
+      "relation": {
+        "id": 3,
+        "name": "hold",
+        "surface": "keeps"
+      },
+      "presence": 0.9972426295280457,
+      "admitted": true,
+      "admission_checks": {
+        "world_gate_open": true,
+        "cone_open": true,
+        "role_contract_complete": true
+      },
+      "action": 1.0,
+      "action_unrounded": 0.9970308542251587,
+      "transmission": 1.0,
+      "deficit": 0.0,
+      "terminal": 1.0
+    },
+    {
+      "event_id": 5,
+      "anchor": {
+        "position": 41,
+        "token": "keeps"
+      },
+      "source": {
+        "position": 9,
+        "token": "node_117"
+      },
+      "target": {
+        "position": 15,
+        "token": "node_402"
+      },
+      "relation": {
+        "id": 3,
+        "name": "hold",
+        "surface": "keeps"
+      },
+      "presence": 0.9970954060554504,
+      "admitted": true,
+      "admission_checks": {
+        "world_gate_open": true,
+        "cone_open": true,
+        "role_contract_complete": true
+      },
+      "action": 1.0,
+      "action_unrounded": 0.9974717497825623,
+      "transmission": 1.0,
+      "deficit": 0.0,
+      "terminal": 1.0
+    },
+    {
+      "event_id": 7,
+      "anchor": {
+        "position": 50,
+        "token": "shifts"
+      },
+      "source": {
+        "position": 15,
+        "token": "node_402"
+      },
+      "target": {
+        "position": 8,
+        "token": "node_505"
+      },
+      "relation": {
+        "id": 2,
+        "name": "plus_two",
+        "surface": "shifts"
+      },
+      "presence": 0.9946742653846741,
+      "admitted": true,
+      "admission_checks": {
+        "world_gate_open": true,
+        "cone_open": true,
+        "role_contract_complete": true
+      },
+      "action": 1.0,
+      "action_unrounded": 0.9955235123634338,
+      "transmission": 1.0,
+      "deficit": 0.0,
+      "terminal": 1.0
+    },
+    {
+      "event_id": 8,
+      "anchor": {
+        "position": 59,
+        "token": "shifts"
+      },
+      "source": {
+        "position": 18,
+        "token": "node_320"
+      },
+      "target": {
+        "position": 10,
+        "token": "node_173"
+      },
+      "relation": {
+        "id": 2,
+        "name": "plus_two",
+        "surface": "shifts"
+      },
+      "presence": 0.9960439801216125,
+      "admitted": true,
+      "admission_checks": {
+        "world_gate_open": true,
+        "cone_open": true,
+        "role_contract_complete": true
+      },
+      "action": 1.0,
+      "action_unrounded": 0.9950059652328491,
+      "transmission": 1.0,
+      "deficit": 0.0,
+      "terminal": 1.0
+    },
+    {
+      "event_id": 10,
+      "anchor": {
+        "position": 68,
+        "token": "raises"
+      },
+      "source": {
+        "position": 10,
+        "token": "node_173"
+      },
+      "target": {
+        "position": 19,
+        "token": "node_3"
+      },
+      "relation": {
+        "id": 1,
+        "name": "plus_one",
+        "surface": "raises"
+      },
+      "presence": 0.9966744184494019,
+      "admitted": true,
+      "admission_checks": {
+        "world_gate_open": true,
+        "cone_open": true,
+        "role_contract_complete": true
+      },
+      "action": 1.0,
+      "action_unrounded": 0.9956576824188232,
+      "transmission": 1.0,
+      "deficit": 0.0,
+      "terminal": 1.0
+    },
+    {
+      "event_id": 12,
+      "anchor": {
+        "position": 77,
+        "token": "keeps"
+      },
+      "source": {
+        "position": 11,
+        "token": "node_237"
+      },
+      "target": {
+        "position": 3,
+        "token": "node_137"
+      },
+      "relation": {
+        "id": 3,
+        "name": "hold",
+        "surface": "keeps"
+      },
+      "presence": 0.9964154362678528,
+      "admitted": true,
+      "admission_checks": {
+        "world_gate_open": true,
+        "cone_open": true,
+        "role_contract_complete": true
+      },
+      "action": 1.0,
+      "action_unrounded": 0.9970918297767639,
+      "transmission": 1.0,
+      "deficit": 0.0,
+      "terminal": 1.0
+    },
+    {
+      "event_id": 14,
+      "anchor": {
+        "position": 86,
+        "token": "keeps"
+      },
+      "source": {
+        "position": 9,
+        "token": "node_117"
+      },
+      "target": {
+        "position": 18,
+        "token": "node_320"
+      },
+      "relation": {
+        "id": 3,
+        "name": "hold",
+        "surface": "keeps"
+      },
+      "presence": 0.9973909258842468,
+      "admitted": true,
+      "admission_checks": {
+        "world_gate_open": true,
+        "cone_open": true,
+        "role_contract_complete": true
+      },
+      "action": 1.0,
+      "action_unrounded": 0.9965277314186096,
+      "transmission": 1.0,
+      "deficit": 0.0,
+      "terminal": 1.0
+    }
+  ],
+  "solver": {
+    "rule": "path_consistent",
+    "max_hops": 40,
+    "action_margin": 0.2,
+    "terminal_mass_floor": 0.5,
+    "boundary_deficit_ceiling": 1.0
+  },
+  "decision": {
+    "answer": "abstain",
+    "candidate_costs": [
+      null,
+      null
+    ],
+    "abstain_cause": "both_candidates_unsupported",
+    "path_witness": null
+  },
+  "unavailable": [
+    "decision.path_witness"
+  ]
+}
