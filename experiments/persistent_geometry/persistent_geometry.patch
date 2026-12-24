@@ -1,0 +1,80 @@
+diff --git a/src/ergt/core/physics_core.py b/src/ergt/core/physics_core.py
+--- a/src/ergt/core/physics_core.py
++++ b/src/ergt/core/physics_core.py
+@@ -91,6 +91,35 @@
+             raise ERGT42Error("edge_memory_rate must be in [0, 1)")
+         if not 0.0 <= self.field_momentum < 1.0:
+             raise ERGT42Error("field_momentum must be in [0, 1)")
++
++# --- Persistent pilot hooks (opt-in, request scoped). -----------------------
++# With no active scope every statement below is skipped and the forward pass
++# executes exactly the original operations in the original order.
++_PILOT_HOOKS = None
++
++
++class PilotScope:
++    """Activate pilot callbacks for one forward. Always cleared on exit."""
++
++    def __init__(self, hooks):
++        self.hooks = hooks
++
++    def __enter__(self):
++        global _PILOT_HOOKS
++        if _PILOT_HOOKS is not None:
++            raise RuntimeError("nested persistent pilot scope")
++        _PILOT_HOOKS = self.hooks
++        return self.hooks
++
++    def __exit__(self, *exc):
++        global _PILOT_HOOKS
++        _PILOT_HOOKS = None
++        return False
++
++
++def pilot_active() -> bool:
++    return _PILOT_HOOKS is not None
++
+ 
+ def _sinusoidal_positions(length: int, dim: int, device: torch.device) -> torch.Tensor:
+     position = torch.arange(length, dtype=torch.float32, device=device).unsqueeze(1)
+@@ -515,9 +544,17 @@
+             identity_condition_min_separation,
+             condition_distance.new_tensor(0.0),
+         )
+-        psi = self.psi_seed(
+-            token_seed + position.unsqueeze(0) + identity_gain * identity_initial_condition
+-        )
++        _pilot = _PILOT_HOOKS
++        if _pilot is None:
++            psi = self.psi_seed(
++                token_seed + position.unsqueeze(0) + identity_gain * identity_initial_condition
++            )
++        else:
++            # Eq. 1 pre-map sum, optional bounded residual, then the real f_psi.
++            _pilot_z = token_seed + position.unsqueeze(0) + identity_gain * identity_initial_condition
++            _pilot_z = _pilot.pre_map(_pilot_z)
++            psi = self.psi_seed(_pilot_z)
++            _pilot.post_map(psi)
+         psi = psi * valid_token_mask.unsqueeze(-1).to(psi.dtype)
+         # Operator identity is an internal charge of the initial Psi state. It
+         # may be carried to geometric endpoints, but the evolving metric must
+@@ -530,7 +567,7 @@
+         bulk_losses: list[torch.Tensor] = []
+         final: dict[str, torch.Tensor] = {}
+ 
+-        for _ in range(self.config.field_steps):
++        for _pilot_step in range(self.config.field_steps):
+             obs = self._pair_observables(psi, identity, valid_token_mask, bulk_deficit)
+             phi = self._phi_gate(obs)
+             if intervention == "no_phi":
+@@ -548,6 +585,10 @@
+                 intervention=intervention,
+                 seed=intervention_seed,
+             )
++            if _pilot is not None and _pilot_step == self.config.field_steps - 1:
++                # Last Eq. 8 update: record the clean value, then optionally
++                # apply a scoped prior before sparsity, lengths and closure.
++                edge_memory = _pilot.edge_update(edge_memory)
+             sparse_gate = self._sparse_mask(edge_memory, obs["off_diagonal"])
+             sparse_weight = edge_memory * sparse_gate
+             edge_length = -torch.log(edge_memory.clamp_min(self.config.eps))

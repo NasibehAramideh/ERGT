@@ -1,0 +1,190 @@
+diff --git a/src/ergt/core/native_solver.py b/src/ergt/core/native_solver.py
+--- a/src/ergt/core/native_solver.py
++++ b/src/ergt/core/native_solver.py
+@@ -25,6 +25,9 @@
+     PhysicsNativeSubstrate,
+     RolePreservingGeometricFieldInducer as RolePreservingGeometricCompiler,
+     physics_native_training_loss,
++    _focus_lean,
++    _squared_distance,
++    _tiled_rows,
+ )
+ from .matched_data import (
+     ERGT43Batch,
+@@ -37,6 +40,24 @@
+ )
+ 
+ SCHEMA_VERSION: Final = "ergt-native-geometric-boundary-solver-v3"
++# Model outputs read by ergt.a3.a3_decision_rules.predicted_graph (single_path).
++# The opt-in lean inference session returns exactly these fields.
++LEAN_DECISION_FIELDS: Final[tuple[str, ...]] = (
++    "event_presence",
++    "event_relation_probability",
++    "event_world_gate",
++    "event_cone",
++    "role_contract_complete",
++    "source_logits",
++    "candidate_logits",
++    "boundary_logits",
++    "event_source_index",
++    "event_target_index",
++    "event_hard_action",
++    "event_measured_transmission_pair",
++    "event_measured_boundary_deficit_pair",
++    "event_measured_terminal_mass_pair",
++)
+ INTERVENTIONS: Final[tuple[str, ...]] = (
+     "full",
+     "no_action",
+@@ -510,6 +531,16 @@
+     def _metric_cost(anchor: torch.Tensor, identity: torch.Tensor) -> torch.Tensor:
+         anchor = F.normalize(anchor, dim=-1, eps=1.0e-6)
+         identity = F.normalize(identity, dim=-1, eps=1.0e-6)
++        focus = _focus_lean()
++        if focus is not None and anchor.shape[:2] == identity.shape[:2]:
++            # Square [B, T, T] costs: row tiles, no [B, T, T, D] difference.
++            return _tiled_rows(
++                identity.size(1),
++                lambda lo, hi: _squared_distance(anchor[:, lo:hi], identity),
++                row_dim=-2,
++                tile_rows=32,
++                stats=focus.count,
++            )
+         return (anchor[:, :, None, :] - identity[:, None, :, :]).square().sum(dim=-1)
+ 
+     @staticmethod
+@@ -1576,6 +1607,15 @@
+         outputs["world_geometry_diversity"] = induced["program_world_geometry_diversity"]
+         selected = _selected_event_fields(outputs, self.config, intervention=intervention)
+         outputs.update(selected)
++        focus = _focus_lean()
++        if focus is not None and intervention == "full" and not observe_spectrum:
++            # Lean inference: return only the single_path decision inputs. The
++            # diagnostic soft solve, spectral placeholders and residual checks
++            # are not computed, and every other field is released here.
++            lean_outputs = {key: outputs[key] for key in LEAN_DECISION_FIELDS}
++            del outputs, selected, state, induced, physical
++            focus.count["lean_returns"] += 1
++            return lean_outputs
+         if observe_spectrum:
+             outputs.update(
+                 event_graph_spectral_observer(
+diff --git a/src/ergt/core/physics_core.py b/src/ergt/core/physics_core.py
+--- a/src/ergt/core/physics_core.py
++++ b/src/ergt/core/physics_core.py
+@@ -27,6 +27,19 @@
+     TYPED_SLOT_NAMES,
+     WORLD_NAMES,
+ )
++from .focus_runtime import current as _focus_current
++from .lean_ops import tiled_rows as _tiled_rows
++
++
++def _focus_lean():
++    """The opt-in low-memory inference session, or None (original path)."""
++    focus = _focus_current()
++    return focus if focus is not None and focus.lean else None
++
++
++def _squared_distance(left: torch.Tensor, right: torch.Tensor) -> torch.Tensor:
++    """Same operations and order as the original dense pair expressions."""
++    return (left[:, :, None, :] - right[:, None, :, :]).square().sum(dim=-1)
+ 
+ SCHEMA_VERSION: Final = "ergt-physics-native-core-v1"
+ INTERVENTIONS: Final[tuple[str, ...]] = (
+@@ -203,7 +216,18 @@
+                 "bid,bjd->bij", reconstruction_left, reconstruction_right
+             )
+         )
+-        identity_distance = (identity[:, :, None, :] - identity[:, None, :, :]).square().sum(dim=-1)
++        focus = _focus_lean()
++        if focus is not None:
++            # Row tiles: no [B, T, T, D] difference is materialised.
++            identity_distance = _tiled_rows(
++                tokens,
++                lambda lo, hi: _squared_distance(identity[:, lo:hi], identity),
++                row_dim=-2,
++                tile_rows=32,
++                stats=focus.count,
++            )
++        else:
++            identity_distance = (identity[:, :, None, :] - identity[:, None, :, :]).square().sum(dim=-1)
+         identity_overlap = torch.exp(-2.0 * identity_distance)
+ 
+         positions = torch.arange(tokens, device=psi.device)
+@@ -495,12 +519,25 @@
+         normalized_condition = F.normalize(
+             identity_initial_condition, dim=-1, eps=self.config.eps
+         )
+-        condition_distance = (
+-            normalized_condition[:, :, None, :] - normalized_condition[:, None, :, :]
+-        ).square().sum(dim=-1)
+-        exact_identity_distance = (
+-            identity[:, :, None, :] - identity[:, None, :, :]
+-        ).square().sum(dim=-1)
++        focus = _focus_lean()
++        if focus is not None:
++            # Both operands are row-local functions of the raw tokens (before any
++            # contextual mixing), so unchanged token blocks may be reused across
++            # requests by the session in reuse mode. Same tiles in lean mode.
++            condition_distance = focus.pairs(
++                "condition_distance", normalized_condition, normalized_condition,
++                _squared_distance, block=32,
++            )
++            exact_identity_distance = focus.pairs(
++                "identity_distance", identity, identity, _squared_distance, block=32,
++            )
++        else:
++            condition_distance = (
++                normalized_condition[:, :, None, :] - normalized_condition[:, None, :, :]
++            ).square().sum(dim=-1)
++            exact_identity_distance = (
++                identity[:, :, None, :] - identity[:, None, :, :]
++            ).square().sum(dim=-1)
+         valid_pair = valid_token_mask[:, :, None] & valid_token_mask[:, None, :]
+         distinct_identity = valid_pair & (exact_identity_distance > 1.0e-5)
+         distinct_count = distinct_identity.sum().clamp_min(1)
+@@ -1050,8 +1087,13 @@
+             & transport_enabled
+         )
+         minimum_action, minimum_world = program_world_action.min(dim=1)
+-        source = self.relation_source(relation_hidden)[:, :, None, :]
+-        target = self.relation_target(relation_hidden)[:, None, :, :]
++        focus = _focus_lean()
++        if focus is not None:
++            source = self.relation_source(relation_hidden)
++            target = self.relation_target(relation_hidden)
++        else:
++            source = self.relation_source(relation_hidden)[:, :, None, :]
++            target = self.relation_target(relation_hidden)[:, None, :, :]
+         edge_evidence = program_world_weight.amax(dim=1)
+         reconstructibility = state["reconstructibility"]
+         geometry_features = torch.stack(
+@@ -1062,8 +1104,25 @@
+             ),
+             dim=-1,
+         )
+-        relation_pair = torch.tanh(source + target + self.geometry_pair(geometry_features))
+-        pair_presence_residual = self.edge_presence_head(relation_pair).squeeze(-1)
++        if focus is not None:
++            # relation_pair [B, T, T, H] has no other consumer: evaluate it per
++            # source-row tile against every target column and keep only the
++            # reduced [B, T, T] residual.
++            def _presence_rows(lo: int, hi: int) -> torch.Tensor:
++                rows = torch.tanh(
++                    source[:, lo:hi, None, :]
++                    + target[:, None, :, :]
++                    + self.geometry_pair(geometry_features[:, lo:hi])
++                )
++                return self.edge_presence_head(rows).squeeze(-1)
++
++            pair_presence_residual = _tiled_rows(
++                relation_hidden.size(1), _presence_rows, row_dim=-2, tile_rows=32,
++                stats=focus.count,
++            )
++        else:
++            relation_pair = torch.tanh(source + target + self.geometry_pair(geometry_features))
++            pair_presence_residual = self.edge_presence_head(relation_pair).squeeze(-1)
+         relation_presence_logit = (
+             pair_presence_residual
+             + 1.5 * torch.logit(edge_evidence.clamp(1.0e-4, 1.0 - 1.0e-4))
