@@ -1,4 +1,4 @@
-"""Fixed-sweep token closure (Stage 4.4, section 2.8) and exact frontier repair.
+"""Fixed-sweep token closure and exact frontier repair.
 
 Only a reference for already admitted directed arcs. See BOUNDARY.md.
 """
