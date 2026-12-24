@@ -1,0 +1,16 @@
+{
+  "name": "a3_reference",
+  "batch_size": 8,
+  "learning_rate": 0.0025,
+  "optimizer": "AdamW",
+  "steps": 1800,
+  "lr_schedule": "cosine_tail",
+  "gradient_clip_norm": 1.0,
+  "boundary_teacher_floor": 0.5,
+  "field_teacher_floor": 0.5,
+  "suffix_policy": "uniform0_32",
+  "zero_recall_stop_step": 900,
+  "seeds": [21101, 22307, 23509, 24733],
+  "model": {"max_tokens": 768, "max_hops": 40, "hidden_dim": 48, "psi_rank": 16, "n_worlds": 8, "field_steps": 3, "sparse_top_k": 16},
+  "note": "The trainer reads batch_size and learning_rate from this file. The other values are fixed in a3_train.py and in the ERGT43Config defaults."
+}
