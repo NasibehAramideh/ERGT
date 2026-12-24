@@ -51,7 +51,7 @@ An event reaches the solver only if its presence is at least 0.45, a relation is
 
 Two different things follow, and they should not be mixed up. In ERGT on A3, the mesh and the closure are needed to admit events in long problems, while randomising the learned weights with the mesh in place leaves the tested decisions unchanged. On NT3 the relation reader takes the edge weights as input features, so there the weights are read directly.
 
-`src/ergt/optimized/frontier.py` is a drop-in form of the closure. It relaxes only links whose source changed in the previous step and returns the same values.
+`src/ergt/optimized/frontier.py` is a drop-in form of the closure. It relaxes only links whose source changed in the previous step and returns the same values. Choose it by name with `ergt.profiles`, which also records whether it ran ([PROFILES.md](PROFILES.md)).
 
 ## 5. Solver
 
