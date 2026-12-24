@@ -1,0 +1,10 @@
+{
+  "chosen": {
+    "ergt_identity": {"setting": "lr0.0025_phys0.1"},
+    "ergt": {"setting": "lr0.0025_phys0.5"},
+    "ergt_identity_noedge": {"setting": "lr0.0025_phys0.5"},
+    "arm_b": {"setting": "dropout0.3_layers4"},
+    "arm_a_s1": {"setting": "dropout0.3_layers4"},
+    "arm_a_s3": {"setting": "dropout0.3_layers4"}
+  }
+}
