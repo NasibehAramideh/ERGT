@@ -100,6 +100,16 @@ Weights are not in this repository. [docs/DATA_AND_MODELS.md](docs/DATA_AND_MODE
 
 Take care with the stored names: `ergt` in a checkpoint is the second configuration. The readers report the full name in `model.family`. `kernel_qk` (learned query-key weights) and `kernel_random` are controls. `kernel_mix25` and `kernel_mix50` are graded transport.
 
+## Related repositories
+
+| Repository | What it holds |
+| --- | --- |
+| This one | The engine under active development: model, readers, training, evaluation, optimized closure, experiments |
+| [ERGT-R1](https://github.com/jalaljafari2009/ERGT-R1) | A frozen package with the comparison models, the registered study, checkpoints, result rows and `verify.py`. It has its own license |
+| [NovoXpertAGI](https://github.com/jalaljafari2009/NovoXpertAGI) | A graph brain that uses readings like these: persistent memory, learned rules, questions and withdrawal |
+
+The solvers and the NT3 reader here come from the same line of code as ERGT-R1. Numerical equality with the engine of the original registered study has not been shown, so use ERGT-R1 to check published numbers and this repository to build on the engine.
+
 ## What is reference and what is not
 
 | Part | Where | Status |
@@ -143,6 +153,7 @@ with frontier_closure():
 - [Limitations](docs/LIMITATIONS.md)
 - [Experiments](experiments/README.md)
 - [Third-party material](THIRD_PARTY.md)
+- [How to contribute](CONTRIBUTING.md)
 
 ## License
 

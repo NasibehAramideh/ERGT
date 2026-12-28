@@ -56,7 +56,7 @@ The second command makes its own problems and compares outputs byte by byte. It 
 | A3 training and evaluation of both ERGT configurations | Yes. Data is generated; each seed needs its own training run |
 | Interventions on fixed weights | Yes, with `a3_eval --interventions` |
 | NT3 training and evaluation | Yes, after you supply CLUTRR and the word vectors |
-| Comparison models on A3, threshold and forward-cost studies | No. The code is not included |
+| Comparison models on A3, threshold and forward-cost studies, the registered study | Not here. Code, rows and checkpoints are in [ERGT-R1](https://github.com/jalaljafari2009/ERGT-R1) |
 
 Training was not repeated with this package. Inference was compared with the research code and was byte-equal on the checked cases.
 
