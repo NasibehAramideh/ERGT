@@ -21,10 +21,10 @@ torch.set_num_threads(2)
 
 from ergt.a3.constrained_replica import constrained_replica  # noqa: E402
 from ergt.a3.kernels import build_model  # noqa: E402
-from ergt.a3.prototype_benchmark import A3, Edge, decoupled_recursion, parse_raw  # noqa: E402
+from ergt.a3.prototype_benchmark import A3, Edge, compose, decoupled_recursion, parse_raw  # noqa: E402
 from ergt.a3.reference_solver import edit_fact, reference_solve  # noqa: E402
 from ergt.core import native_solver, physics_core, product_geodesic  # noqa: E402
-from ergt.core.data_schema import TrainOnlyTokenizer  # noqa: E402
+from ergt.core.data_schema import TrainOnlyTokenizer, apply_relation  # noqa: E402
 from ergt.core.matched_data import RawTokenInputContract, raw_token_fingerprint_id  # noqa: E402
 from ergt.core.native_solver import ERGT43Config, _dyadic_path_edges, registered_hard_action  # noqa: E402
 from ergt.core.world_contract import ROLE_WORLD_ASSIGNMENTS  # noqa: E402
@@ -193,6 +193,29 @@ class Measurements(unittest.TestCase):
                 entropy = math.log(total) - high * math.e / total
                 worst = max(worst, 1 - entropy / math.log(n))
             self.assertLess(worst, limit)
+
+    def test_worked_numbers(self):
+        """Chapters 4 to 6, illustrative values: gate .421, edge .303, length 1.194, action 1.319, feedback .873."""
+        model = small_substrate()
+        with torch.no_grad():
+            model.world_log_scale.zero_()
+            model.world_bias.zero_()
+            value = dict(coherence=.9, reconstruction=.8, stability=.9, gradient_fit=.95, order=.01,
+                         boundary_reconstructibility=.9, locality=.5, bridge=.5, density_delta=.05,
+                         identity_overlap=.02, novelty=.1, density_flow=.5)
+            obs = {key: torch.full((1, 1, 1), v, dtype=torch.float64) for key, v in value.items()}
+            gate = float(model._phi_gate(obs))
+            edge = gate * float(model._world_potentials(obs)[0, 2, 0, 0])
+        self.near(gate, .421, 3)
+        self.near(edge, .303, 3)
+        length = -math.log(edge)
+        budget = 2 * (1 + 8 / 122)
+        self.near(length, 1.194, 3)
+        self.near(budget, 2.131, 3)
+        self.near(length + .75 * .1 + .5 * .1, 1.319, 3)
+        kappa = sigmoid(1.5)
+        self.near(kappa, .818, 3)
+        self.near(1 - (1 - edge) * (1 - kappa), .873, 3)
 
     def test_memory_length_cone_admission_action_transport_update(self):
         model = small_substrate(top_k=4)
@@ -455,6 +478,23 @@ class Decision(unittest.TestCase):
             self.assertEqual((second["answer"], second["costs"]), (answer, cost))
             answers.add(answer)
         self.assertEqual(answers, {0, 1, 2})
+
+    def test_register_step(self):
+        for left, right in itertools.product(range(3), repeat=2):          # keeps, raises, shifts = +0, +1, +2
+            self.assertEqual(compose(A3[left], A3[right]), A3[(left + right) % 3])
+        for register, (relation, delta) in itertools.product(range(3), ((1, 1), (2, 2), (3, 0))):
+            self.assertEqual(apply_relation(register, relation), (register + delta) % 3)
+
+    def test_pivotal_fact(self):
+        """Chapter 10: solve again without one fact. Only facts of the chosen path change this answer."""
+        edges, source, pair, bounds = parse_raw(BASE)
+        limits = dict(max_hops=40, mass_floor=0.5, deficit_ceiling=1.0, margin=0.2)
+        full = reference_solve(edges, source, pair, bounds, **limits)
+        self.assertEqual((full["answer"], full["costs"]), (1, [48.0, 44.0]))
+        pivotal = {(e.source, e.target) for e in edges
+                   if reference_solve([f for f in edges if f is not e], source, pair, bounds, **limits)["answer"] != 1}
+        self.assertEqual(pivotal, {("node_117", "node_320"), ("node_320", "node_173"), ("node_173", "node_3"),
+                                   ("node_3", "node_0")})
 
     def test_worked_example_and_the_infeasible_shortcut(self):
         """Chapter 8: a cheap but degraded shortcut to candidate_b makes the original rule and the path rule differ."""
