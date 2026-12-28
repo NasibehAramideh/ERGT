@@ -54,7 +54,7 @@ h_e=0.15\tanh(H_e-\bar H),\qquad a_e=\max\left(0.5,\ 0.5\,\mathrm{round}\left(\f
 \tag{7.3}
 ```
 
-The correction stays below 0.15, and the distance to the next rounding boundary is 0.25. Rounding removes it. So geometry never changes a decided cost. The test checks the identity, and 112,341 recorded events agree ([counts](https://github.com/jalaljafari2009/ERGT-R1/blob/da7d93f3bb93b9b4c30e872642e183e3ce4dbcfd/evidence/E9_action_resolution.csv)).
+The correction is at most 0.15, and the distance to the next rounding boundary is 0.25. Rounding removes it. So geometry never changes a decided cost. The test checks the identity, and 112,341 recorded events agree ([counts](https://github.com/jalaljafari2009/ERGT-R1/blob/da7d93f3bb93b9b4c30e872642e183e3ce4dbcfd/evidence/E9_action_resolution.csv)).
 
 ## Admission
 
