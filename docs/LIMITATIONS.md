@@ -6,7 +6,7 @@
 
 **Hand-set structure.** Event endpoints are the immediate neighbours of the anchor. Symbol identity is exact. The dyadic mesh and the assignment of worlds to roles are fixed. These are design choices, not structures that the model discovered.
 
-**What the graph does.** On A3 the closed graph decides which facts are admitted. In ERGT + neighbour transport the edge weights also carry values in the field update, and in NT3 the relation reader uses them directly.
+**What the graph does.** On A3 an event needs a connection between its endpoints in the closed graph. With default settings the fixed mesh connects every pair of valid tokens, so this gate rejects nothing; presence, relation class and the open flag decide. The learned edge weights do not change an A3 decision in ERGT ([handbook, chapter 7](handbook/07-closure.md)). In ERGT + neighbour transport the edge weights also carry values in the field update, and in NT3 the relation reader uses them directly.
 
 **Errors.** On branching graphs outside the training distribution, a misread transmission can produce a wrong answer instead of an abstention.
 
@@ -16,6 +16,8 @@
 
 **Scores are not probabilities.** `presence` and `score_margin` are model scores and have not been calibrated.
 
-**Cost.** Time and memory grow with the square of the length, because every token pair is measured. Restricting transport does not make ERGT cheaper, since the graph is still built. The frontier closure saves time but not memory, and the growth with length stays the same.
+**Cost.** Memory grows with the square of the length, because every token pair is measured. Time grows at least with the square; one step, the boundary deficit, multiplies two `T × T` matrices and is cubic. Restricting transport does not make ERGT cheaper, since the graph is still built. The frontier closure saves time but not memory, and the growth with length stays the same.
 
 **Numerical reproducibility.** Identical bytes were checked only on one CPU and one PyTorch version. Other hardware or versions may differ in the last bits.
+
+**Input contract.** `raw_input_contract` must be given when a model is built directly from `ERGT43Config`. Without it the constructor stops with an `AttributeError`, because the default it names does not exist. The readers and the training programs always pass a contract. The core files are kept byte for byte as they were for the published results, so this is documented and not changed.

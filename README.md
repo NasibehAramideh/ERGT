@@ -147,6 +147,7 @@ with frontier_closure():
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Foundations handbook](docs/handbook/README.md): 50 formulas, each with its place in the code and a check
 - [Integration contract](docs/INTEGRATION.md)
 - [Data, weights and their terms](docs/DATA_AND_MODELS.md)
 - [Training and evaluation](docs/REPRODUCE.md)

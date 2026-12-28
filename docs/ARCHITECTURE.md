@@ -1,6 +1,6 @@
 # Architecture
 
-Shapes use `B` batch, `T` tokens, `H = 48` hidden width, `W = 8` worlds and `E` event slots. File names are under `src/ergt/`.
+Shapes use `B` batch, `T` tokens, `H` hidden width (48 on A3, 96 in the final NT3 runs), `W = 8` worlds and `E` event slots. File names are under `src/ergt/`.
 
 ## Overview
 
@@ -47,7 +47,7 @@ Continuous costs are rounded before they are used: action to a grid of 0.5, tran
 
 ## 4. Admission
 
-An event reaches the solver only if its presence is at least 0.45, a relation is chosen, its cone flag is open, and its two endpoints are connected in the closed graph. The closure (`core/product_geodesic.py`) is a Bellman relaxation over token and world states for up to 40 steps. A fixed dyadic mesh links positions at power-of-two distances and gives those links a minimum weight.
+An event reaches the solver only if its presence is at least 0.45, a relation is chosen, its cone flag is open, and its two endpoints are connected in the closed graph. The closure (`core/product_geodesic.py`) is a Bellman relaxation over token and world states for up to 40 steps. A fixed dyadic mesh links positions at power-of-two distances and gives those links a minimum weight. With default settings this mesh joins every pair of valid tokens, so the connection test guarantees access and rejects nothing.
 
 Two different things follow, and they should not be mixed up. In ERGT on A3, the mesh and the closure are needed to admit events in long problems, while randomising the learned weights with the mesh in place leaves the tested decisions unchanged. On NT3 the relation reader takes the edge weights as input features, so there the weights are read directly.
 
