@@ -1,0 +1,44 @@
+{
+  "train": [
+    "{A} set aside a window seat for {p} {r} {B}.",
+    "On Tuesday {A} brought {p} {r} {B} a basket of figs.",
+    "{A} drew a street map for {p} {r} {B} in blue ink.",
+    "At the pier {A} waved to {p} {r} {B}.",
+    "{A} and {p} {r} {B} took turns reading aloud.",
+    "{A} borrowed a silver bell from {p} {r} {B}.",
+    "Before lunch {A} helped {p} {r} {B} mend a kite.",
+    "{A} sent a postcard to {p} {r} {B} from the coast.",
+    "{A} taught {p} {r} {B} a simple card game.",
+    "Last spring {A} planted mint with {p} {r} {B}.",
+    "{A} found a green scarf for {p} {r} {B} at the market.",
+    "{A} invited {p} {r} {B} to a chess match.",
+    "After the concert {A} waited outside for {p} {r} {B}.",
+    "{A} asked {p} {r} {B} to choose the paint.",
+    "{A} left a bowl of soup for {p} {r} {B}.",
+    "At noon {A} called {p} {r} {B} about the train.",
+    "{A} shared a loaf of rye bread with {p} {r} {B}.",
+    "{A} lent {p} {r} {B} a wooden ruler.",
+    "By the lake {A} showed {p} {r} {B} a tiny nest.",
+    "{A} thanked {p} {r} {B} for the fresh peaches."
+  ],
+  "validation": [
+    "Behind the library {A} met {p} {r} {B} for tea.",
+    "{A} promised {p} {r} {B} a ride home.",
+    "A sudden shower caught {A} and {p} {r} {B} on the bridge.",
+    "{A} packed two red apples for {p} {r} {B}.",
+    "Each winter {A} skates with {p} {r} {B}.",
+    "{A} wrote a short poem about {p} {r} {B}.",
+    "The baker handed {A} a parcel for {p} {r} {B}.",
+    "{A} greeted {p} {r} {B} with a paper crown."
+  ],
+  "test": [
+    "A round of applause welcomed {A} and {p} {r} {B}.",
+    "During the eclipse {A} stood beside {p} {r} {B}.",
+    "{A} remembered the tune that {p} {r} {B} used to hum.",
+    "Only {A} knew where {p} {r} {B} kept the spare key.",
+    "{A} smiled when {p} {r} {B} opened the gate.",
+    "According to {A}, {p} {r} {B} paints at dawn.",
+    "The first person {A} spotted was {p} {r} {B}.",
+    "{A} was surprised to hear {p} {r} {B} on the radio."
+  ]
+}
