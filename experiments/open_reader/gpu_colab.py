@@ -1,4 +1,4 @@
-# Upload T42_inputs.zip when asked. Only a 20-step smoke test is permitted.
+# Upload T42_phase2_inputs.zip when asked. Revalidate first, then run only seed 21101.
 from google.colab import files
 from pathlib import Path
 import hashlib, json, os, shutil, subprocess, sys, tempfile, time, traceback, zipfile
@@ -8,7 +8,7 @@ if not torch.cuda.is_available():
     raise RuntimeError("Select Runtime > Change runtime type > GPU, then run again.")
 work = Path(tempfile.mkdtemp(prefix="T42-", dir="/content"))
 print("GPU", torch.cuda.get_device_name(0), "CUDA", torch.version.cuda)
-print("Choose T42_inputs.zip")
+print("Choose T42_phase2_inputs.zip")
 uploaded = files.upload()
 if len(uploaded) != 1:
     raise ValueError("Choose the one inputs ZIP")
@@ -60,17 +60,32 @@ try:
     if info["device"]!="cuda" or not info["smoke"] or info["eligible"] or info["recipe"]["steps"]!=20:
         raise RuntimeError("Wrong run type")
     print(report.read_text())
+    env.pop("ERGT_NT_TINY")
+    env["PYTHONPATH"] = str(home/"reader_src")
+    print("Tiny passed. Starting seed 21101 only. Keep this runtime connected.")
+    run("full-21101",[sys.executable,"experiments/open_reader/seed.py"])
     ok = True
 except BaseException:
     (out/"failure.txt").write_text(traceback.format_exc())
     raise
 finally:
     (out/"stage_seconds.json").write_text(json.dumps(timings,indent=2))
-    dest = work/("T42_TINY_GPU_REPORT.zip" if ok else "T42_TINY_FAILED.zip")
+    dest = work/("T42_SEED21101_REPORT.zip" if ok else "T42_PHASE2_FAILED.zip")
     with zipfile.ZipFile(dest,"w",zipfile.ZIP_DEFLATED) as z:
-        for directory in (out, home/"nt3/results", home/"nt3/data/nt3/_tiny_panels"):
+        for directory in (out, home/"nt3/results", home/"nt3/data/nt3/_tiny_panels", home/"nt3/data/nt3/panels"):
             for path in sorted(directory.rglob("*")):
                 if path.is_file() and path.suffix in (".md",".log",".json",".jsonl",".csv",".txt",""):
                     z.write(path,path.relative_to(home))
-    print("Download",dest, "and stop. Full training is not authorized.")
+    ck = home/"nt3/results/final/ergt_identity/seed_21101/checkpoint.pt"
+    if ck.is_file():
+        copy = work/"T42_21101.pt"
+        shutil.copyfile(ck,copy)
+        print("Keep this checkpoint separately:",copy,hashlib.sha256(copy.read_bytes()).hexdigest())
+        with zipfile.ZipFile(work/"T42_21101_KEEP.zip","w") as backup:
+            backup.write(copy,copy.name)
+            backup.write(dest,dest.name)
+        print("Local backup in Files:",work/"T42_21101_KEEP.zip")
+    print("Send this report only:",dest)
+    if ck.is_file():
+        files.download(str(copy))
     files.download(str(dest))

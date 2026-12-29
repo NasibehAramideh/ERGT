@@ -13,91 +13,21 @@ HERE = Path(__file__).resolve().parent
 CFG = json.loads((HERE / "config.json").read_bytes())
 NAMES = json.loads((HERE / "names.json").read_bytes())
 DEST = g.NT3_DATA
-# Only consequences of the nuclear-family constraints. See README for proof.
-# Omit other candidates even when a sample happens to support them.
-SAFE = {
-    "SO": {"child":"child", "grand":"grand", "inv-child":"inv-in-law",
-           "inv-in-law":"inv-child", "in-law":"in-law"},
-    "child": {"SO":"in-law", "child":"grand", "inv-child":"SO",
-              "sibling":"child", "un":"grand"},
-    "inv-child": {"SO":"inv-child", "child":"sibling", "inv-child":"inv-grand",
-                  "sibling":"inv-un", "inv-in-law":"inv-grand"},
-    "sibling": {"sibling":"sibling", "inv-child":"inv-child", "child":"un",
-                "inv-grand":"inv-grand", "inv-un":"inv-un"},
-    "grand": {"sibling":"grand", "inv-un":"child"},
-    "inv-grand": {"SO":"inv-grand"},
-    "in-law": {"SO":"child", "child":"grand", "inv-in-law":"SO"},
-    "inv-in-law": {"SO":"inv-in-law"},
-    "un": {"sibling":"un", "inv-un":"sibling"},
-    "inv-un": {"inv-child":"inv-grand"}
-}
-
-
-def check(ok, message):
-    if not ok:
-        raise ValueError(message)
+import logic
+from language import pools, read, require as check, validate_pools
 
 
 def derive():
-    rng = random.Random(CFG["family_seed"])
-    observed = defaultdict(set)
-    for _ in range(12):
-        people = g.build_family(rng)
-        edges = {(a,b): k.LEXICON[w][0] for a in people for b in people
-                 if (w := g.relation(a,b))}
-        for (a,b), x in edges.items():
-            for c in people:
-                if a != c and (b,c) in edges:
-                    observed[x, edges[b,c]].add(edges.get((a,c)))  # retain None
-    rules = {}
-    for x, options in SAFE.items():
-        for y, z in options.items():
-            check(observed[x,y] == {z}, (x,y,observed[x,y]))
-            rules[x,y] = next(iter(observed[x,y]))
-    return rules
+    return logic.derive(CFG["family_seed"])
 
 
-def pools():
-    result = {}
-    frames = json.loads((HERE / "frames.json").read_bytes())
-    for split, texts in frames.items():
-        result[split] = {}
-        for w in g.STATED:
-            for gender, p in (("male","his"), ("female","her")):
-                if k.LEXICON[w] == ("SO",gender):
-                    continue
-                result[split][w+"|"+gender] = {
-                    s.format(A="{A}", B="{B}", p=p, r=w): 1 for s in texts}
-    validate_pools(result)
-    return result
-
-
-def validate_pools(result):
-    all_names = NAMES["male"] + NAMES["female"]
-    check(len(set(all_names)) == len(all_names) and min(map(len,NAMES.values())) >= 24,
-          "duplicate or insufficient names")
-    used = set()
-    for split, count in (("train",20), ("validation",8), ("test",8)):
-        check(len(result[split]) == 30, "missing keys")
-        for key, texts in result[split].items():
-            word, gender = key.split("|")
-            check(len(texts) == count, key)
-            for s in texts:
-                masked = s.lower().replace("{a}", "x").replace("{b}", "x")
-                check(masked not in used and s.count("{A}") == s.count("{B}") == 1, s)
-                used.add(masked)
-                check(t._checked(s,word) and re.findall(r"\b(his|her)\b",s) ==
-                      ["his" if gender=="male" else "her"], s)
-                check(len(t.SENTENCE_SPLIT.split(s)) == 1, s)
-
-
-def proof(words, rules):
+def proof(words, rules, genders, reverse=False):
     # Contiguous chart, deterministic first valid binary decomposition.
     chart = {(i,i+1):(w,[]) for i,w in enumerate(words)}
     for size in range(2,len(words)+1):
         for i in range(len(words)-size+1):
             j = i+size
-            for b in range(i+1,j):
+            for b in (range(j-1,i,-1) if reverse else range(i+1,j)):
                 if (i,b) not in chart or (b,j) not in chart:
                     continue
                 x,l = chart[i,b]
@@ -106,10 +36,46 @@ def proof(words, rules):
                 if z:
                     chart[i,j] = z, l+r+[{(i,z,j):[(i,x,b),(b,y,j)]}]
                     break
-    return chart.get((0,len(words)),(None,[]))
+    answer, steps = chart.get((0,len(words)),(None,[]))
+    types = [k.LEXICON[w][0] for w in words]
+    if answer and types == ["child","inv-child","child","SO"]:
+        # Two children (1,3) of parents (0,2), with 4 married to 3.
+        # Prove 0 -> 2 via their child's spouse. Every premise is a
+        # stated edge, its inverse, or a previously justified fact.
+        def step(i,x,b,y,j):
+            z = k.compose(x,y,rules)
+            return {(i,z,j):[(i,x,b),(b,y,j)]}, z
+        a,b,c,d = words
+        s1, wx = step(1,b,2,c,3)
+        s2, px = step(0,a,1,wx,3)
+        s3, py = step(0,px,3,d,4)
+        s4, yq = step(4,k.inverse_word(d,genders[3]),3,k.inverse_word(c,genders[2]),2)
+        s5, pq = step(0,py,4,yq,2)
+        s6, qy = step(2,c,3,d,4)
+        s7, final = step(0,pq,2,qy,4)
+        check(final==answer,"alternate derivation")
+        # Record the non-circular auxiliary proof and finish with the direct query proof.
+        steps = [s1,s2,s3,s4,s5,s6,s7]
+    return answer, steps
 
 
 class Witness(g.Generator):
+    def __init__(self,*args):
+        super().__init__(*args)
+        self.deck = defaultdict(list)
+        self.used = defaultdict(int)
+
+    def sentence(self, word, a_name, a_gender, b_name, b_gender):
+        inv = k.inverse_word(word,a_gender)
+        options = [(word+"|"+a_gender,a_name,b_name),(inv+"|"+b_gender,b_name,a_name)]
+        self.rng.shuffle(options)
+        key,a,b = min(options,key=lambda item:self.used[item[0]])
+        self.used[key] += 1
+        if not self.deck[key]:
+            self.deck[key] = self.pool[key].copy()
+            self.rng.shuffle(self.deck[key])
+        return self.deck[key].pop().format(A="["+a+"]",B="["+b+"]")
+
     def chain(self, *args, **kw):
         self.last = super().chain(*args, **kw)
         return self.last
@@ -129,13 +95,14 @@ def validate(row, pool, rules):
     for i, sentence in enumerate(t.SENTENCE_SPLIT.split(row["story"])):
         found = re.findall(r"\[([^\]]+)\]",sentence)
         check(len(found)==2 and set(found)==set(names[i:i+2]), "wrong entities")
-        stated = t.stated_by_text(sentence, list(names), list(parsed.genders))
-        check(stated.get((i,i+1))==words[i], "contradiction")
-        a,b = map(names.index,found)
-        frame = sentence.replace("["+names[a]+"]","{A}").replace("["+names[b]+"]","{B}")
-        check(frame in pool[stated[a,b]+"|"+parsed.genders[a]], "template outside split")
-    result, steps = proof(words,rules)
-    check(result == parsed.target and len(steps)==n-1 and
+        gm = dict(zip(names,parsed.genders))
+        a,b,w,_ = read(sentence,gm)
+        label = w if a==names[i] else k.inverse_word(w,gm[a])
+        check(label==words[i], "direction")
+        frame = sentence.replace("["+a+"]","{A}").replace("["+b+"]","{B}")
+        check(frame in pool[w+"|"+gm[a]], "template outside split")
+    result, steps = proof(words,rules,parsed.genders,int(row["id"].split("-")[-1])%2)
+    check(result == parsed.target and len(steps)>=n-1 and
           ast.literal_eval(row["proof_state"]) == steps, "proof mismatch")
     check(t.solve_target(row,rules)["answer"] == result, "solver mismatch")
 
@@ -151,7 +118,7 @@ def generate(split, pool, rules):
                 if not row or row["story"] in seen:
                     continue
                 people,path,words,target = engine.last
-                result,steps = proof(words,rules)
+                result,steps = proof(words,rules,[people[i].gender for i in path],index%2)
                 if result != target:
                     continue
                 for step in steps:
@@ -174,6 +141,21 @@ def write(path, value):
     path.write_bytes((json.dumps(value,indent=2,sort_keys=True)+"\n").encode())
 
 
+def pattern_stats(rows, pool):
+    from collections import Counter
+    frequency = defaultdict(Counter)
+    for row in rows:
+        genders = dict(pair.split(":") for pair in row["genders"].split(","))
+        for text in t.SENTENCE_SPLIT.split(row["story"]):
+            a,b,w,_ = read(text,genders)
+            key = w+"|"+genders[a]
+            frame = text.replace("["+a+"]","{A}").replace("["+b+"]","{B}")
+            frequency[key][frame] += 1
+    return {key:{**{split:len(table[key]) for split,table in pool.items()},
+                 "train_distinct_observed":len(frequency[key]),
+                 "train_instances":sum(frequency[key].values())} for key in sorted(pool["train"])}
+
+
 def main():
     DEST.mkdir(parents=True,exist_ok=True)
     check(not any(DEST.iterdir()), "Use a fresh ERGT_HOME")
@@ -181,15 +163,18 @@ def main():
     rules = derive()
     train = generate("train", pool["train"], rules)
     actual = k.derive_type_rules(r["proof_state"] for r in train)
-    check(actual.items() <= rules.items(),"unverified rule")
+    print("missing", sorted(set(rules)-set(actual)))
+    check(actual == rules, "all 26 rules must be witnessed")
     validation = generate("validation", pool["validation"], actual)
     # The unchanged Tiny evaluation takes every 15th row. Group by length
     # so its stride covers all three lengths instead of aliasing the cycle.
     validation.sort(key=lambda row: int(row["k"]))
     for split,rows in [("train",train),("validation",validation)]:
         t.write_csv(DEST/(split+".csv"), rows)
-    write(DEST/"template_pools.json",{key:pool[key] for key in ("train","test")})
+    write(DEST/"template_pools.json",{"train":pool["train"],"test":pool["test_b"],
+                                     "test_a":pool["test_a"],"test_b":pool["test_b"]})
     write(DEST/"names.json",NAMES)
+    write(DEST.parent/"patterns.json",pattern_stats(train,pool))
     print("Learned rules",len(actual), "of",len(rules), sorted(set(rules)-set(actual)))
     for path in sorted(DEST.iterdir()):
         print(hashlib.sha256(path.read_bytes()).hexdigest(),path.name)

@@ -107,9 +107,18 @@ def main():
         raise RuntimeError("Incomplete or unexpected run")
     if gpu and not samples:
         raise RuntimeError("GPU telemetry missing")
+    from ergt.nt3 import data, kinship
+    from logic import derive
+    state = torch.load(RUN/"checkpoint.pt",map_location="cpu",weights_only=True)
+    rules = {(x,y):z for x,y,z in state["type_rules"]}
+    observed = kinship.derive_type_rules(r["proof_state"] for r in data.read_rows("train"))
+    if len(rules)!=26 or not (derive()==observed==rules):
+        raise RuntimeError("Generator, trainer and proof rules disagree")
+    save("rules.json",state["type_rules"])
+    print("26/26 rules verified against checkpoint")
     from report import report
     report(OUT,RUN,run,env,marks,samples)
-    print("STOP. Tiny only. Send the report for explicit review.")
+    print("Tiny complete. No final panels evaluated.")
 
 
 if __name__=="__main__":

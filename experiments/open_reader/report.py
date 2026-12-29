@@ -3,7 +3,7 @@ import csv
 import json
 from collections import Counter
 from statistics import mean
-from ergt.nt3 import data, generator as g, templates as t
+from ergt.nt3 import kinship, data, generator as g, templates as t
 
 
 def counts(expected, predictions):
@@ -23,7 +23,7 @@ def counts(expected, predictions):
         c = by_k.setdefault(int(ref["k"]),Counter())
         if row["status"] in ("no_path","tie") and not row["prediction"]:
             c["abstain"] += 1
-        elif row["status"]=="answered" and row["prediction"]:
+        elif row["status"]=="answered" and row["prediction"] in kinship.LEXICON:
             c["right" if ref["answerable"]=="1" and row["prediction"]==ref["target_text"] else "wrong"] += 1
         else:
             c["missing"] += 1
@@ -54,15 +54,15 @@ def report(out,run_dir,run,env,marks,samples):
               f"- dev_t1 {d1-val:.3f}, dev_t4 {d4-d1:.3f}",
               f"- Subprocess total {json.loads((out/'timings.json').read_bytes())['elapsed']:.3f}",
               "", "## Dataset", "",
-              "3,600 train, 600 validation. Independent train, validation and test frames.",
+              "10,002 train, 600 validation. Six training shapes, separate validation and A wording, two unseen B shapes.",
               "All rows checked for direction, names, lengths, proof, target and template membership.",
               "Four input files and vector file checked against SHA-256. See sha256.json.",
-              "", "| Key | Train | Validation | Test |","|---|---:|---:|---:|"]
+              "", "| Key | Train | Validation | A | B (primary) |","|---|---:|---:|---:|---:|"]
     import build
     pools = build.pools()
     for key in sorted(pools["train"]):
         lines.append("| "+key.replace("|"," / ")+" | "+" | ".join(str(len(pools[s][key]))
-                     for s in ("train","validation","test"))+" |")
+                     for s in ("train","validation","test_a","test_b"))+" |")
     train = data.read_rows("train")
     lines += ["","## Twenty training sentences",""]
     examples = {}
@@ -101,5 +101,5 @@ def report(out,run_dir,run,env,marks,samples):
               "Counts here use individual statuses. See original logs for the unmodified outputs.",
               "The validation stride may sample only some lengths. Tiny accuracy is not a final metric.",
               *warnings, "", "Tiny checkpoint SHA-256 `"+run["checkpoint_sha256"]+"`.",
-              "", "Stop here for review. Full training requires explicit approval."]
+              "", "Tiny only. The separate GPU launcher permits seed 21101 after verification."]
     (out/"REPORT.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
