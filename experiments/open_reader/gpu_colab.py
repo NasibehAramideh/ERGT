@@ -1,4 +1,4 @@
-# Upload T42_phase2_inputs.zip when asked. Revalidate first, then run only seed 21101.
+# Upload T42_R3_inputs.zip when asked. Revalidate first, then run only seed 21101.
 from google.colab import files
 from pathlib import Path
 import hashlib, json, os, shutil, subprocess, sys, tempfile, time, traceback, zipfile
@@ -8,7 +8,7 @@ if not torch.cuda.is_available():
     raise RuntimeError("Select Runtime > Change runtime type > GPU, then run again.")
 work = Path(tempfile.mkdtemp(prefix="T42-", dir="/content"))
 print("GPU", torch.cuda.get_device_name(0), "CUDA", torch.version.cuda)
-print("Choose T42_phase2_inputs.zip")
+print("Choose T42_R3_inputs.zip")
 uploaded = files.upload()
 if len(uploaded) != 1:
     raise ValueError("Choose the one inputs ZIP")
@@ -47,11 +47,12 @@ try:
         z.extractall(work)
     timings["unpack"] = round(time.perf_counter()-start,3)
     exp = repo/"experiments/open_reader"
-    for file in ("config.json","sha256.json"):
+    for file in ("config.json","sha256.json","sources.json"):
         shutil.copyfile(exp/file,out/file)
     run("gpu-info",["nvidia-smi"])
     import importlib.metadata as metadata
     (out/"versions.json").write_text(json.dumps({p.name:p.version for p in metadata.distributions()},indent=2))
+    run("sources",[sys.executable,"experiments/open_reader/sources.py"])
     run("baseline",[sys.executable,"-m","unittest","discover","-s","tests"])
     run("verify-and-tiny",[sys.executable,"experiments/open_reader/stage.py"])
     report = out/"REPORT.md"
@@ -70,7 +71,7 @@ except BaseException:
     raise
 finally:
     (out/"stage_seconds.json").write_text(json.dumps(timings,indent=2))
-    dest = work/("T42_SEED21101_REPORT.zip" if ok else "T42_PHASE2_FAILED.zip")
+    dest = work/("T42_SEED21101_REPORT.zip" if ok else "T42_R3_FAILED.zip")
     with zipfile.ZipFile(dest,"w",zipfile.ZIP_DEFLATED) as z:
         for directory in (out, home/"nt3/results", home/"nt3/data/nt3/_tiny_panels", home/"nt3/data/nt3/panels"):
             for path in sorted(directory.rglob("*")):

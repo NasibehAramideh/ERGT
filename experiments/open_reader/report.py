@@ -29,6 +29,8 @@ def counts(expected, predictions):
             c["missing"] += 1
     for key in truth.keys()-seen:
         by_k.setdefault(int(truth[key]["k"]),Counter())["missing"] += 1
+    if sum(c["right"]+c["wrong"]+c["abstain"]+c["missing"] for c in by_k.values()) != len(truth):
+        raise ValueError("Row accounting mismatch")
     return by_k
 
 
@@ -89,6 +91,8 @@ def report(out,run_dir,run,env,marks,samples):
         else:
             expected = t.read_csv(g.panel_path(split))
         stats = counts(expected,t.read_csv(run_dir/"eval"/split/"rows.csv"))
+        if any(c["missing"] for c in stats.values()):
+            raise ValueError("Incomplete Tiny output on "+split)
         for length,c in sorted(stats.items()):
             n = sum(c.values())
             good = c["abstain" if split=="dev_t4" else "right"]
@@ -99,7 +103,7 @@ def report(out,run_dir,run,env,marks,samples):
     lines += ["","## Warnings and limitations","",
               "Upstream wrong counts can double-subtract correct abstentions on removed links. "
               "Counts here use individual statuses. See original logs for the unmodified outputs.",
-              "The validation stride may sample only some lengths. Tiny accuracy is not a final metric.",
+              "Validation is sampled by stride. Tiny scores are diagnostic only.",
               *warnings, "", "Tiny checkpoint SHA-256 `"+run["checkpoint_sha256"]+"`.",
               "", "Tiny only. The separate GPU launcher permits seed 21101 after verification."]
     (out/"REPORT.md").write_text("\n".join(lines)+"\n",encoding="utf-8")

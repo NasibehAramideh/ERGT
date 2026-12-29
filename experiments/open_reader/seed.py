@@ -134,8 +134,13 @@ def main():
     state = torch.load(ck,map_location="cpu",weights_only=True)
     require({(x,y):z for x,y,z in state["type_rules"]}==derive(),"checkpoint rules")
     rows, missing = summarize(RUN)
+    env = load(AUDIT/"environment.json")
     result = ["## T42 revised development run, seed 21101","",
               f"{MODEL}, 16,000 steps, batch 32. {info['device_name']}, {elapsed:.1f} seconds.",
+              f"Python {env['python']}, torch {env['torch']}, CUDA {env['cuda']}, "
+              f"{env['gpu_bytes']/2**30:.2f} GiB device memory.",
+              f"Gradient accumulation {info['gradient_accumulation']}. See full-21101.log for warnings.",
+              f"Settings SHA-256 `{env['settings_sha256']}`.",
               f"Checkpoint SHA-256 `{digest}`.","",
               "Counts from individual IDs. On dev_t4 abstention is correct and any answer is wrong.",
               "Missing or malformed predictions stay in the denominator.","",*rows,"",

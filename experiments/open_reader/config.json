@@ -39,5 +39,6 @@
       "seed": 41001,
       "primary": true
     }
-  }
+  },
+  "two_sided_stride": 10
 }

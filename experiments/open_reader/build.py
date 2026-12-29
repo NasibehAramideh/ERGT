@@ -9,12 +9,13 @@ from pathlib import Path
 
 from ergt.nt3 import data, generator as g, kinship as k, templates as t
 
+import logic
+from language import pools, read, require as check, validate_pools
+
 HERE = Path(__file__).resolve().parent
 CFG = json.loads((HERE / "config.json").read_bytes())
 NAMES = json.loads((HERE / "names.json").read_bytes())
 DEST = g.NT3_DATA
-import logic
-from language import pools, read, require as check, validate_pools
 
 
 def derive():
@@ -64,6 +65,9 @@ class Witness(g.Generator):
         super().__init__(*args)
         self.deck = defaultdict(list)
         self.used = defaultdict(int)
+        self.bilateral = logic.pedigree()
+        self.graph = g.stated_graph(self.bilateral)
+        self.two_sided = False
 
     def sentence(self, word, a_name, a_gender, b_name, b_gender):
         inv = k.inverse_word(word,a_gender)
@@ -76,9 +80,27 @@ class Witness(g.Generator):
             self.rng.shuffle(self.deck[key])
         return self.deck[key].pop().format(A="["+a+"]",B="["+b+"]")
 
-    def chain(self, *args, **kw):
-        self.last = super().chain(*args, **kw)
-        return self.last
+    def chain(self, length, tries=None):
+        if not self.two_sided:
+            self.last = super().chain(length, tries)
+            return self.last
+        # Sample simple paths on the independent two-sided pedigree.
+        people = self.bilateral
+        for _ in range(tries or 500):
+            start, end = self.rng.sample(people,2)
+            answer = g.relation(start,end)
+            if answer is None:
+                continue
+            path = g.find_path(self.graph,start.id,end.id,length,self.rng)
+            if not path:
+                continue
+            words = [g.relation(people[i],people[j]) for i,j in zip(path,path[1:])]
+            genders = [people[i].gender for i in path]
+            solved,_ = proof(words,self.rules,genders)
+            if solved==answer:
+                self.last = (people,path,words,answer)
+                return self.last
+        return None
 
 
 def validate(row, pool, rules):
@@ -112,12 +134,17 @@ def generate(split, pool, rules):
     engine = Witness(pool, NAMES, rules, random.Random(spec["seed"]))
     rows, seen = [], set()
     for index in range(spec["per_length"]):
+        engine.two_sided = index % CFG["two_sided_stride"]==0
         for n in CFG["lengths"]:
             for _ in range(150):
                 row = engine.story(n,split,index)
                 if not row or row["story"] in seen:
                     continue
                 people,path,words,target = engine.last
+                record = data.parse_row(row)
+                check(record.genders==tuple(people[i].gender for i in path),"tree genders")
+                check(g.relation(people[path[0]],people[path[-1]])==record.target,"tree query")
+                check(len(set(path))==n+1 and len(words)==n,"tree path")
                 result,steps = proof(words,rules,[people[i].gender for i in path],index%2)
                 if result != target:
                     continue

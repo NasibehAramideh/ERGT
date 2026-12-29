@@ -107,6 +107,8 @@ def main():
         raise RuntimeError("Incomplete or unexpected run")
     if gpu and not samples:
         raise RuntimeError("GPU telemetry missing")
+    if run["gradient_accumulation"]!=1 or "out of gpu memory" in (OUT/"tiny.log").read_text(encoding="utf-8").lower():
+        raise RuntimeError("Tiny needed OOM recovery. Inspect the log before starting a full run.")
     from ergt.nt3 import data, kinship
     from logic import derive
     state = torch.load(RUN/"checkpoint.pt",map_location="cpu",weights_only=True)

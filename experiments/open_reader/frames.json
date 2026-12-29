@@ -104,7 +104,7 @@
       "{B}, {A}'s {r}, missed the ferry."
     ],
     "delayed": [
-      "{A} went fishing with {p} {r}, a neighbor of mine called {B}."
+      "{A} went fishing with {p} {r}, a neighbor of mine named {B}."
     ]
   },
   "test_a": {
@@ -135,19 +135,19 @@
   },
   "test_b": {
     "relative_first": [
-      "The {r} of {A}, {B}, grows yellow roses.",
-      "The {r} of {A}, {B}, rang the harbor bell.",
-      "The {r} of {A}, {B}, is on the night shift.",
-      "The {r} of {A}, {B}, signed the petition.",
-      "The {r} of {A}, {B}, knows the shortcut.",
-      "The {r} of {A}, {B}, ordered a bowl of noodles."
+      "The {r} of {A} is {B}, who grows yellow roses.",
+      "The {r} of {A} is {B}, who rang the harbor bell.",
+      "The {r} of {A} is {B}, who is working the night shift.",
+      "The {r} of {A} is {B}, who signed the petition.",
+      "The {r} of {A} is {B}, who knows the shortcut.",
+      "The {r} of {A} is {B}, who ordered a bowl of noodles."
     ],
     "relation_last": [
       "{A} introduced {B} as {p} {r} at the banquet.",
       "{A} proudly described {B} as {p} {r}.",
       "In the guest book {A} listed {B} as {p} {r}.",
       "{A} identified {B} as {p} {r} in the photograph.",
-      "At registration {A} named {B} as {p} {r}.",
+      "At registration, {A} presented {B} as {p} {r}.",
       "{A} presented {B} as {p} {r} to the assembled guests."
     ]
   }

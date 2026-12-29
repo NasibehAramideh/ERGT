@@ -121,6 +121,66 @@ class Dataset(unittest.TestCase):
             with self.assertRaises(ValueError):
                 language.read(text,{"Alex":"male","Kim":"female"})
 
+    def test_review_and_reversed_frames(self):
+        import review
+        import re
+        examples = list(review.examples())
+        self.assertEqual(len(examples),104)
+        checklist = (b.HERE/"Frame_review.md").read_text(encoding="utf-8")
+        self.assertEqual(re.sub(r"^- \[[xX]\]", "- [ ]",checklist,flags=re.M),review.markdown())
+        for split,groups in language.FRAMES.items():
+            for shape,frames in groups.items():
+                for text in frames:
+                    reverse = (
+                        text.replace("{A}","{}").replace("{B}","{A}").replace("{}","{B}"))
+                    # Same-gender siblings defeat a checker that only verifies gender.
+                    with self.subTest(split=split,frame=text), self.assertRaises(ValueError):
+                        language.check_frame(reverse,shape,"sister","female")
+        for malformed in ("{A} has {art} {r} named {A}.",
+                          "{A} has {art} {r} named {B} and {B}.",
+                          "{A} has {art} sister named {B}.",
+                          "{A} has {art} {r} named {B} or a brother."):
+            with self.assertRaises(ValueError):
+                language.check_frame(malformed,"named","mother","female")
+        with self.assertRaises(ValueError):
+            language.read("The uncle of [Ivan], [Alex], signed the petition.",
+                          {"Alex":"male","Ivan":"male"})
+        with self.assertRaises(ValueError):
+            language.read("[Rina] did not present [Basil] as her son.",
+                          {"Rina":"female","Basil":"male"})
+
+    def test_lexical_novelty(self):
+        import re
+        def words(frame):
+            return set(re.findall(r"[a-z]+",re.sub(r"\{[^}]+\}", "", frame).lower()))
+        training = language.FRAMES["train"]
+        for shape,frames in language.FRAMES["test_a"].items():
+            known = set.union(*(words(f) for f in training[shape]))
+            for frame in frames:
+                self.assertTrue(words(frame)-known,frame)
+        self.assertEqual(set(language.FRAMES["test_b"]),{"relative_first","relation_last"})
+        for group in ("train","test_a","validation"):
+            self.assertTrue(set(language.FRAMES[group]).isdisjoint(language.FRAMES["test_b"]))
+
+    def test_bilateral_rows_against_pedigree(self):
+        # Independent search, without using the original sampled person IDs.
+        people = logic.pedigree()
+        graph = g.stated_graph(people)
+        for split,rows in self.rows.items():
+            checked = Counter()
+            for row in rows:
+                if int(row["id"].split("-")[-1]) % b.CFG["two_sided_stride"]:
+                    continue
+                story = data.parse_row(row)
+                paths = [(p.id,) for p in people if p.gender==story.genders[0]]
+                for _,_,word in story.edges:
+                    paths = [path+(end,) for path in paths for end,edge in graph[path[-1]]
+                             if edge==word and end not in path]
+                self.assertTrue(any(g.relation(people[p[0]],people[p[-1]])==story.target
+                                    for p in paths),row["id"])
+                checked[story.hops]+=1
+            self.assertEqual(checked,{n:334 if split=="train" else 20 for n in (2,3,4)})
+
     def test_sampling_and_scoring(self):
         from report import counts
         self.assertEqual({row["k"] for row in self.rows["validation"][::15]}, {"2","3","4"})
@@ -133,6 +193,10 @@ class Dataset(unittest.TestCase):
         self.assertEqual(counts(refs,rows)[4], {"right":1,"wrong":2,"abstain":2,"missing":1})
         with self.assertRaises(ValueError):
             counts(refs,rows+rows)
+        complete = rows+[dict(rows[-1],id="5")]
+        outcomes = counts(refs,complete)[4]
+        self.assertEqual(sum(outcomes[k] for k in ("right","wrong","abstain")),6)
+        self.assertEqual(outcomes,{"right":1,"wrong":2,"abstain":3})
 
     def test_lock(self):
         from unittest.mock import patch

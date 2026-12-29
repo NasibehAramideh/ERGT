@@ -1,6 +1,7 @@
 """Recognize the endpoints of exactly one kinship phrase, in either name order."""
 import json
 import re
+from string import Formatter
 from pathlib import Path
 
 from ergt.nt3 import generator as g, kinship as k, templates as t
@@ -18,8 +19,8 @@ GRAMMAR = {
     "copula": B+r"[^\[\]]*?\bis the "+R+" of "+A,
     "apposition": "^"+B+", "+A+"'s "+R+",",
     "delayed": A+r"[^\[\]]*?\b"+P+" "+R+r", [\w ]+ (?:called|named) "+B,
-    "relative_first": "^The "+R+" of "+A+", "+B+",",
-    "relation_last": A+r" [\w ]+ "+B+" as "+P+" "+R,
+    "relative_first": "^The "+R+" of "+A+" is "+B+", who ",
+    "relation_last": A+r" (?:introduced|proudly described|listed|identified|presented) "+B+" as "+P+" "+R,
 }
 MATCHERS = {key:re.compile(pattern) for key,pattern in GRAMMAR.items()}
 KIN = re.compile(r"\b(?:"+"|".join(k.WORDS)+r")\b", re.I)
@@ -37,10 +38,13 @@ def article(word):
 
 
 def read(text, genders):
+    require(text.count("[")==text.count("]")==2 and len(t.SENTENCE_SPLIT.split(text))==1, text)
+    require(not re.search(r"\b(?:no|not|never was|isn't|wasn't|instead|nor|or|allegedly)\b",text,re.I),text)
     hits = [(s,m.groupdict()) for s,pattern in MATCHERS.items() if (m:=pattern.search(text))]
     require(len(hits)==1 and len(KIN.findall(text))==1 and text.count("[")==2, text)
     shape, fields = hits[0]
     a,b,w = (fields[x] for x in ("a","b","word"))
+    require(a in genders and b in genders and genders[a] in PRONOUN,text)
     require(a!=b and k.LEXICON[w][1]==genders[b], text)
     require(fields.get("p",PRONOUN[genders[a]])==PRONOUN[genders[a]], text)
     require(fields.get("article",article(w))==article(w), text)
@@ -49,29 +53,41 @@ def read(text, genders):
     return a,b,w,shape
 
 
+def check_frame(text, shape, word, gender):
+    fields = [field for _,field,_,_ in Formatter().parse(text) if field is not None]
+    expected = ["A","B","r"]
+    if shape in ("pronoun","delayed","relation_last"):
+        expected.append("p")
+    if shape=="named":
+        expected.append("art")
+    require(sorted(fields)==sorted(expected),text)
+    frame = text.format(A="{A}",B="{B}",r=word,p=PRONOUN[gender],art=article(word))
+    rendered = frame.format(A="[Source]",B="[Target]")
+    target = k.LEXICON[word][1]
+    result = read(rendered,{"Source":gender,"Target":target})
+    require(result==("Source","Target",word,shape),frame)
+    if shape in ("pronoun","possessive"):
+        require(t._checked(frame,word),frame)
+    return frame
+
+
 def pools():
     result = {}
     require(set(FRAMES)==set(SIZES), "split names")
     shapes = set(FRAMES["train"])
-    require(len(shapes)>=5 and shapes==set(FRAMES["test_a"])==set(FRAMES["validation"]), "shapes")
+    require(shapes==set(GRAMMAR)-{'relative_first','relation_last'} and shapes==set(FRAMES["test_a"])==set(FRAMES["validation"]), "shapes")
     require(len(FRAMES["test_b"])>=2 and shapes.isdisjoint(FRAMES["test_b"]), "B leakage")
     for split, groups in FRAMES.items():
         result[split] = {}
         for word in g.STATED:
-            for gender,p in PRONOUN.items():
-                target = k.LEXICON[word][1]
+            for gender in PRONOUN:
                 if k.LEXICON[word]==("SO",gender):
                     continue
                 bucket = result[split][word+"|"+gender] = {}
                 for shape, texts in groups.items():
                     require(texts, shape)
                     for text in texts:
-                        frame = text.format(A="{A}",B="{B}",r=word,p=p,art=article(word))
-                        rendered = frame.format(A="[Source]",B="[Target]")
-                        require(read(rendered,{"Source":gender,"Target":target}) ==
-                                ("Source","Target",word,shape),frame)
-                        if shape in ("pronoun","possessive"):
-                            require(t._checked(frame,word),frame)
+                        frame = check_frame(text,shape,word,gender)
                         bucket[frame] = 1
     validate_pools(result)
     return result
